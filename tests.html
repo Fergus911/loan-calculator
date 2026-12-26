@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Calculator tests</title>
+<style>body{font:15px system-ui;margin:24px}td{padding:3px 12px 3px 0}.bad{color:#b00020;font-weight:600}</style>
+<h1 id="sum">Running…</h1><table id="out"></table>
+<script src="js/rates.js"></script><script src="js/calc.js"></script>
+<script>
+const C = window.Calc;
+const rows = [];
+const eq = (name, got, want, tol = 0.011) => rows.push([Math.abs(got - want) <= tol, name, got, want]);
+const yes = (name, ok) => rows.push([!!ok, name, ok, true]);
+const D = (state, value, purpose = 'invest', type = 'established', firstHome = false) => C.stampDuty({ state, value, purpose, type, firstHome });
+
+// Repayments: Westpac's page shows $2,632 a month at 6.89% over 30 years
+eq('Westpac repayment, $400k 6.89%', Math.round(C.payment(400000, 6.89, 30)), 2632);
+eq('Payment and loan are inverses', C.loanFromPayment(C.payment(500000, 6, 30), 6, 30), 500000);
+eq('Zero-rate loan', C.payment(360000, 0, 30), 1000);
+let s = C.schedule({ loan: 500000, rate: 6, years: 30 });
+eq('Schedule repays the loan exactly', s.paid - s.interest, 500000);
+eq('Schedule runs full term', s.periods, 360);
+yes('Extra repayments shorten the loan', C.schedule({ loan: 500000, rate: 6, years: 30, extra: 500 }).periods < 300);
+s = C.schedule({ loan: 500000, rate: 6, years: 30, ioYears: 5 });
+eq('Interest-only repayment', s.repayment, 2500);
+eq('After interest-only: 25-year repayment', s.afterIo, C.payment(500000, 6, 25));
+eq('Interest-only loan still fully repaid', s.paid - s.interest, 500000);
+yes('Offset cuts interest', C.schedule({ loan: 500000, rate: 6, years: 30, offset: 50000 }).interest < C.schedule({ loan: 500000, rate: 6, years: 30 }).interest);
+yes('Offset larger than loan: no interest', C.schedule({ loan: 100000, rate: 6, years: 30, offset: 200000 }).interest === 0);
+
+// Tax: ATO tables and examples
+eq('Tax at $45,000 before offset, less $325', C.incomeTax(45000), 4020 - 325);
+eq('Tax at $135,000', C.incomeTax(135000), 31020);
+eq('Tax at $190,000', C.incomeTax(190000), 51370);
+eq('ATO Medicare example, $29,000', C.medicare(29000), 98.9);
+eq('ATO study loan example 1', C.helpRepayment(86380), 2527.8);
+eq('ATO study loan example 2', C.helpRepayment(137064), 10276.99);
+
+// Stamp duty: figures published by each state
+eq('NSW $1.35m (Revenue NSW)', D('NSW', 1350000).duty, 55537);
+for (const [v, d] of [[800000, 0], [850000, 9796.75], [900000, 19593.5], [950000, 29390.25], [990000, 37227.65], [1000000, 39187]]) eq(`NSW first home $${v}`, D('NSW', v, 'live', 'established', true).duty, d);
+for (const [v, d] of [[350000, 0], [370000, 2761.4], [390000, 5552.8], [410000, 8514.2], [430000, 11475.6]]) eq(`NSW first home land $${v}`, D('NSW', v, 'live', 'land', true).duty, d);
+eq('VIC $400k invest (SRO)', D('VIC', 400000).duty, 19070);
+eq('VIC $400k live-in (SRO)', D('VIC', 400000, 'live').duty, 16370);
+eq('VIC $550k invest (SRO)', D('VIC', 550000).duty, 28070);
+eq('VIC $550k live-in (SRO)', D('VIC', 550000, 'live').duty, 24970);
+eq('VIC first home $650k (1/3 of duty)', D('VIC', 650000, 'live', 'established', true).duty, 34070 / 3);
+eq('QLD first home $650k (QRO)', D('QLD', 650000, 'live', 'established', true).duty, 0);
+eq('QLD first home $730k (QRO)', D('QLD', 730000, 'live', 'established', true).duty, 6555);
+eq('QLD first home $850k (QRO)', D('QLD', 850000, 'live', 'established', true).duty, 24100);
+eq('QLD first home, new, $1.2m', D('QLD', 1200000, 'live', 'new', true).duty, 0);
+eq('ACT $580k live-in (published rate table)', D('ACT', 580000, 'live').duty, 11864);
+eq('ACT $580k invest (ACT Revenue)', D('ACT', 580000).duty, 14856);
+eq('ACT first home $1.5m', D('ACT', 1500000, 'live', 'established', true).duty, 0);
+for (const [v, d] of [[300000, 10414.25], [500000, 23928.6], [525000, 25987.5], [525100, 25992.45], [750000, 37125], [2999999, 148499.95], [3000000, 172500], [4999999, 287499.9], [5000000, 297500]]) eq(`NT $${v} (official calculator)`, Math.floor(D('NT', v).duty * 20 + 1e-6) / 20, d);
+eq('WA $725k band edge', D('WA', 725000).duty, 28452.5);
+eq('WA first home $700k', D('WA', 700000, 'live', 'established', true).duty, 16150);
+eq('SA $500k', D('SA', 500000).duty, 21330);
+eq('SA first home, new', D('SA', 900000, 'live', 'new', true).duty, 0);
+eq('SA first home, established pays full', D('SA', 600000, 'live', 'established', true).duty, 26830);
+eq('TAS $725k', D('TAS', 725000).duty, 27810);
+for (const st of ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT']) {
+  let prev = -1, ok = true;
+  for (let v = 10000; v < 6000000; v += 7300) { const d = D(st, v).duty; if (d < prev) ok = false; prev = d; }
+  yes(`${st} duty never falls as price rises`, ok);
+  let conc = true;
+  for (let v = 10000; v < 3000000; v += 7300) for (const t of ['established', 'new', 'land']) { const r = D(st, v, 'live', t, true); if (r.duty > r.general || r.duty < 0) conc = false; }
+  yes(`${st} concessions never exceed standard duty`, conc);
+}
+
+// Borrowing power
+const assume = { buffer: 3, rentPct: 80, otherPct: 80, cardPct: 3.8, floorOn: true, floorAdult: 2000, floorSecond: 1000, floorChild: 450 };
+const base = { two: false, purpose: 'live', type: 'established', rate: 6.3, term: 30, ioYears: 0, dependants: 0, b1: { salary: 120000, other: 0, help: false }, b2: { salary: 0, other: 0, help: false }, living: 2500, cards: 0, otherLoans: 0, exLoan: 0, exRate: 6, exYears: 25, rentPaid: 0, newRent: 0, otherRent: 0, assume };
+const bp = (o) => C.borrowingPower({ ...base, ...o });
+const net = (120000 - C.incomeTax(120000) - 2400) / 12;
+eq('Borrowing power by hand', bp({}).loan, Math.floor(C.loanFromPayment(net - 2500, 9.3, 30) / 1000) * 1000);
+yes('Two $60k earners keep more than one $120k earner', bp({ two: true, b1: { salary: 60000, other: 0 }, b2: { salary: 60000, other: 0 }, living: 3000 }).netMonthly > bp({ living: 3000 }).netMonthly);
+yes('Card limit reduces borrowing', bp({ cards: 20000 }).loan < bp({}).loan);
+yes('Study loan reduces borrowing', bp({ b1: { salary: 120000, other: 0, help: true } }).loan < bp({}).loan);
+yes('Higher rate reduces borrowing', bp({ rate: 7 }).loan < bp({}).loan);
+yes('Investment: new build borrows at least as much as established', bp({ purpose: 'invest', newRent: 500, type: 'new' }).loan > bp({ purpose: 'invest', newRent: 500 }).loan);
+eq('No income: zero', bp({ b1: { salary: 0, other: 0 } }).loan, 0);
+yes('Low expenses lifted to the minimum', bp({ living: 100 }).floorUsed);
+
+// Affordability
+const duty = (v) => D('NSW', v, 'live').duty;
+const a = C.maxPrice({ savings: 200000, loanCap: 600000, maxLvr: 95, costs: 3000, duty });
+yes('Price, duty and costs are covered', a.price + a.duty + 3000 <= 200000 + 600000 + 1);
+yes('Next $2,000 would not be covered', a.price + 2000 + duty(a.price + 2000) + 3000 > 800000);
+const b = C.maxPrice({ savings: 60000, loanCap: 2000000, maxLvr: 80, costs: 3000, duty });
+yes('80% limit respected', b.lvr <= 80.0001);
+yes('No savings: not possible', C.maxPrice({ savings: 0, loanCap: 500000, maxLvr: 95, costs: 3000, duty }) === null);
+
+const bad = rows.filter(r => !r[0]).length;
+document.getElementById('sum').textContent = bad ? `${bad} of ${rows.length} FAILED` : `All ${rows.length} passed`;
+document.getElementById('out').innerHTML = rows.map(r => `<tr class="${r[0] ? '' : 'bad'}"><td>${r[0] ? '✓' : '✗'}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+</script></html>

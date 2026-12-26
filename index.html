@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loan Calculator</title>
+<meta name="description" content="Repayments, borrowing power, affordability and stamp duty for Australian home loans.">
+<meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101418" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Loan Calc">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <h1>Loan Calculator</h1>
+  <button class="plain" id="openSettings" type="button">Assumptions</button>
+</header>
+<nav class="tabs" aria-label="Calculators"></nav>
+<main id="main"></main>
+<dialog id="settings" aria-labelledby="settingsTitle"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>This calculator needs JavaScript switched on.</noscript>
+<script src="js/rates.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
